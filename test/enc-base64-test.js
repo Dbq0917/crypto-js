@@ -1,6 +1,12 @@
 YUI.add('enc-base64-test', function (Y) {
     var C = CryptoJS;
 
+    function assertRejects(base64Str) {
+        Y.Assert.throwsError(function () {
+            C.enc.Base64.parse(base64Str);
+        });
+    }
+
     Y.Test.Runner.add(new Y.Test.Case({
         name: 'Base64',
 
@@ -66,6 +72,39 @@ YUI.add('enc-base64-test', function (Y) {
 
         testParse15: function () {
             Y.Assert.areEqual(C.lib.WordArray.create([0x3e3e3e3f, 0x3f3f3e3e, 0x3e3f3f3f, 0x3d2f2b00], 15).toString(), C.enc.Base64.parse('Pj4+Pz8/Pj4+Pz8/PS8r').toString());
+        },
+
+        testParseUnpadded: function () {
+            Y.Assert.areEqual(C.lib.WordArray.create([0x666f6f62, 0x61720000], 6).toString(), C.enc.Base64.parse('Zm9vYmFy').toString());
+            Y.Assert.areEqual(C.lib.WordArray.create([0x666f6f62, 0x61720000], 2).toString(), C.enc.Base64.parse('Zm8').toString());
+        },
+
+        testParseRejectsInvalidCharacters: function () {
+            var dirty = ['YW!j', '!WJj', 'YW Jj', 'Zm9v!', 'Zg=x', ' YWJj', 'YW\tJj'];
+            for (var i = 0; i < dirty.length; i++) {
+                assertRejects(dirty[i]);
+            }
+        },
+
+        testParseRejectsMalformedPadding: function () {
+            var malformed = ['A===', 'AB=', 'ABCD=', 'A=B=', '=AAA', 'AA=A', 'Z==='];
+            for (var i = 0; i < malformed.length; i++) {
+                assertRejects(malformed[i]);
+            }
+        },
+
+        testParseRejectsLeftoverSextet: function () {
+            Y.Assert.throwsError(function () {
+                C.enc.Base64.parse('A');
+            });
+        },
+
+        testParseDoesNotSilentlyChangeValues: function () {
+            // Every accepted input must round-trip to the identical Base64 text.
+            var valid = ['', 'Zg==', 'Zm8=', 'Zm9v', 'Zm9vYg==', 'Pj4+Pz8/Pj4+Pz8/PS8r'];
+            for (var i = 0; i < valid.length; i++) {
+                Y.Assert.areEqual(valid[i], C.enc.Base64.stringify(C.enc.Base64.parse(valid[i])));
+            }
         }
     }));
 }, '$Rev$');
